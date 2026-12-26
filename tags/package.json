@@ -1,0 +1,47 @@
+{
+  "name": "eventflow-smart-tags",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "directories": {
+    "doc": "docs",
+    "test": "test"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "dev": "npm run build && npm run preview",
+    "build": "vite build",
+    "start": "node server/app.js",
+    "preview": "node server/app.js --preview",
+    "test:browser": "node test/browser.js",
+    "test:volume": "node test/volume.js",
+    "test:portals": "node test/portal-browser.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "@resvg/resvg-js": "^2.6.2",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.6",
+    "fflate": "^0.8.4",
+    "helmet": "^9.0.0",
+    "lucide-react": "^1.96.0",
+    "multer": "^2.5.0",
+    "pdfkit": "^0.21.0",
+    "qr-scanner": "^1.4.2",
+    "qrcode": "^1.5.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "sharp": "^0.35.6",
+    "yazl": "^3.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^6.4.0",
+    "playwright": "^1.66.1",
+    "prettier": "^3.10.3",
+    "vite": "^8.4.6"
+  }
+}

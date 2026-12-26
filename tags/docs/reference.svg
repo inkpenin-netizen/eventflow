@@ -1,0 +1,37 @@
+<svg width="4096" height="410" viewBox="0 0 2048 205" xmlns="http://www.w3.org/2000/svg">
+<defs>
+ <linearGradient id="leaf" x1="0.2" y1="0" x2="0.7" y2="1"><stop stop-color="#ffeb00"/><stop offset=".25" stop-color="#afd900"/><stop offset=".53" stop-color="#45a600"/><stop offset="1" stop-color="#004312"/></linearGradient>
+ <linearGradient id="sea" x2="0" y2="1"><stop stop-color="#0088aa"/><stop offset=".36" stop-color="#08bbe0"/><stop offset=".6" stop-color="#f5fcff"/><stop offset=".78" stop-color="#4fdaff"/><stop offset="1" stop-color="#068fa8"/></linearGradient>
+ <pattern id="lines" width="80" height="14" patternUnits="userSpaceOnUse"><path d="M0 1Q52 1 80 -10" stroke="#05634b" stroke-width="2" fill="none"/></pattern>
+ <pattern id="specks" width="17" height="11" patternUnits="userSpaceOnUse"><path d="M1 2l1 1m5 6h2m1 -6l2 -1m0 4l3 1M3 7h1" stroke="#000" stroke-width="1.5" opacity=".52"/></pattern>
+ <g id="beach" font-family="DejaVu Sans" font-weight="1000" font-size="89" text-anchor="middle"><text x="1533" y="139" textLength="269" lengthAdjust="spacingAndGlyphs" stroke="black" stroke-width="3" paint-order="stroke">BE<tspan fill="#dd120d">A</tspan>CH</text></g>
+</defs>
+<path fill="white" stroke="#d8dfc7" d="M0 0H2048V205H0Z"/>
+<path fill="#004535" d="M227 0H300L242 205H227Z"/>
+<path fill="url(#lines)" d="M227 0H298L242 205H227Z"/>
+<path fill="#cedf30" d="M783 0H1734L1682 205H725Z"/>
+<path fill="#004535" d="M799 0H1379L1329 205H741Z"/>
+<path fill="#231f20" d="M1387 0H1718L1666 205H1336Z"/>
+<clipPath id="logoClip"><path d="M300 0H783L725 205H242Z"/></clipPath><image clip-path="url(#logoClip)" x="278" y="9" width="460" height="183" href="expo-logo.webp"/>
+<g font-family="DejaVu Sans" text-anchor="middle" fill="white">
+<text x="1064" y="25" font-size="19" letter-spacing="1.4">TEXVALLEY • ERODE</text>
+<text transform="translate(1052 107) skewX(-12)" font-size="67" font-weight="bold" textLength="512" lengthAdjust="spacingAndGlyphs">VISITOR <tspan fill="#cfe02d">PASS</tspan></text>
+<rect x="986" y="124" width="155" height="74" rx="13" fill="#fff"/>
+<g fill="#113e8b" font-weight="bold">
+<text x="1089" y="162" font-size="26" textLength="87" lengthAdjust="spacingAndGlyphs">BRAIN</text>
+<text x="1089" y="179" font-size="18" fill="#f57706" textLength="88" lengthAdjust="spacingAndGlyphs">FACTORY</text>
+<text x="1090" y="187" font-size="7.5">EVENT MANAGEMENT</text>
+<g fill="none" stroke="#143d88" stroke-width="2"><path d="M1016 169V141Q1009 133 1006 142Q997 139 999 151Q990 158 997 165Q997 176 1008 175M1001 185V176L1030 161V182H1038V186H998"/><path d="M1020 166V140Q1028 134 1029 143Q1038 142 1035 151Q1044 154 1039 164M1006 161L1024 180M1004 150L1015 158M1026 148L1034 158" stroke="#ef7613"/><circle cx="1007" cy="151" r="3"/><circle cx="1025" cy="157" r="3" stroke="#ef7613"/></g>
+</g>
+<g font-family="Noto Serif Tamil" font-weight="bold" font-size="13" stroke="#000" stroke-width="2.5" paint-order="stroke">
+<text x="1532" y="41">ரேணிகுண்டா, கருப்பன் இயக்குநரின்</text>
+<text x="1532" y="60">அடுத்த பிரம்மாண்ட படைப்பு...</text>
+<text x="1532" y="178" font-style="italic">இறுதிக்கட்டப் படப்பிடிப்பில்!</text>
+</g>
+<use href="#beach" fill="url(#sea)"/><use href="#beach" fill="url(#specks)" opacity=".65"/>
+<text x="1522" y="162" font-weight="bold" font-size="17" letter-spacing="1">A FILM BY <tspan fill="#ffcf57">R. PANNEER SELVAM</tspan></text>
+<rect x="1757" y="9" width="234" height="187" rx="24" fill="black"/>
+<rect x="1810" y="19" width="169" height="169" rx="17" fill="#fff"/>
+<text transform="translate(1794 105)rotate(-90)" font-size="28" font-weight="bold" textLength="157" lengthAdjust="spacingAndGlyphs">SCAN ME</text>
+</g>
+</svg>
