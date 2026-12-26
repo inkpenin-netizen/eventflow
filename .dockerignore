@@ -1,0 +1,11 @@
+node_modules
+tags/node_modules
+.local
+.env
+.env.*
+!.env.example
+.git
+.DS_Store
+tags/.DS_Store
+dist
+tags/dist
