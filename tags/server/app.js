@@ -15,8 +15,7 @@ import { hydrateFromDynamoDB, startDynamoSyncLoop } from './dynamodb-sync.js'
 import api from './routes.js'
 import { portalRoutes } from './portals.js'
 const preview = process.argv.includes('--preview')
-// The Cloud preview terminates HTTPS before forwarding to the internal listener.
-// Trust only the one external hostname supplied at launch, never a forwarded header.
+
 const previewHost = preview && process.env.CODEX_PREVIEW_HOST
 const previewOrigin = previewHost ? new URL('https://' + previewHost).origin : null
 if (
@@ -124,7 +123,7 @@ app.use(
     if (auth) {
       check(
         valid(auth, env.CONNECTOR_KEY?.length >= 32 ? 'Bearer ' + env.CONNECTOR_KEY : null) &&
-          env.CONNECTOR_EVENT,
+        env.CONNECTOR_EVENT,
         'Invalid connector credentials.',
         401
       )
