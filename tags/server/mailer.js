@@ -53,6 +53,23 @@ export async function verifyMailer(env = process.env) {
 
 export async function sendMail({ to, subject, text, html }, env = process.env) {
   const cfg = getSmtpConfig(env)
+
+  // Prefer HTTPS email API (Resend) when configured — works on Railway plans that block outbound SMTP ports
+  if (env.RESEND_API_KEY?.trim() && cfg.from) {
+    const res = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${env.RESEND_API_KEY.trim()}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ from: cfg.from, to: [to], subject, text, html }),
+      signal: AbortSignal.timeout(15_000),
+    })
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok) throw new Error(data?.message || `Resend failed (${res.status})`)
+    return { provider: 'resend', messageId: data?.id || null }
+  }
+
   if (cfg.host && cfg.user && cfg.pass && cfg.from) {
     const retryableCodes = new Set(['EDNS', 'EAI_AGAIN', 'ENOTFOUND', 'ETIMEDOUT', 'ECONNRESET', 'ESOCKET', 'ECONNECTION'])
     let lastErr
@@ -86,22 +103,7 @@ export async function sendMail({ to, subject, text, html }, env = process.env) {
     throw lastErr
   }
 
-  if (env.RESEND_API_KEY?.trim() && cfg.from) {
-    const res = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${env.RESEND_API_KEY.trim()}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ from: cfg.from, to: [to], subject, text, html }),
-      signal: AbortSignal.timeout(15_000),
-    })
-    const data = await res.json().catch(() => ({}))
-    if (!res.ok) throw new Error(data?.message || `Resend failed (${res.status})`)
-    return { provider: 'resend', messageId: data?.id || null }
-  }
-
-  throw new Error('No email provider configured (set SMTP_* or RESEND_API_KEY + EMAIL_FROM).')
+  throw new Error('No email provider configured (set RESEND_API_KEY + EMAIL_FROM, or SMTP_*).')
 }
 
 export async function sendExhibitorCredentialsEmail(

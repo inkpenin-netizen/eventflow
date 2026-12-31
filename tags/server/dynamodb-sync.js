@@ -700,10 +700,15 @@ function dropTriggers(db) {
           if (!rows.length) continue;
           const stmt = db.prepare(buildUpsertSql(spec));
           for (const row of rows) {
-            const info = stmt.run(...spec.cols.map((c) => row[c] ?? null));
-            if (info.changes) {
-              changes += info.changes;
-              if (spec.sql === 'registrations') regChanges += info.changes;
+            try {
+              const info = stmt.run(...spec.cols.map((c) => row[c] ?? null));
+              if (info.changes) {
+                changes += info.changes;
+                if (spec.sql === 'registrations') regChanges += info.changes;
+              }
+            } catch (rowErr) {
+              if (/FOREIGN KEY constraint failed/i.test(String(rowErr?.message || ''))) continue;
+              throw rowErr;
             }
           }
         }
@@ -857,6 +862,7 @@ function dropTriggers(db) {
       db.exec('BEGIN IMMEDIATE;');
       let changes = 0;
       let regChanges = 0;
+      const deferredTables = new Set();
       try {
         // Keep _ddb_sync_state.suppress = 0 so only genuinely new/changed rows enqueue to DynamoDB
         for (const { spec, rows } of fetched) {
@@ -868,10 +874,19 @@ function dropTriggers(db) {
               if (v === undefined) return c in spec.defaults ? spec.defaults[c] : null;
               return v;
             });
-            const info = stmt.run(...vals);
-            if (info.changes) {
-              changes += info.changes;
-              if (spec.sql === 'registrations') regChanges += info.changes;
+            try {
+              const info = stmt.run(...vals);
+              if (info.changes) {
+                changes += info.changes;
+                if (spec.sql === 'registrations') regChanges += info.changes;
+              }
+            } catch (rowErr) {
+              // Parent registration may have committed after the registrations scan; retry on next tick
+              if (/FOREIGN KEY constraint failed/i.test(String(rowErr?.message || ''))) {
+                deferredTables.add(spec.sql);
+                continue;
+              }
+              throw rowErr;
             }
           }
         }
@@ -881,7 +896,9 @@ function dropTriggers(db) {
         throw err;
       }
 
-      for (const [k, v] of nextWatermarks.entries()) lastTursoWatermarks.set(k, v);
+      for (const [k, v] of nextWatermarks.entries()) {
+        if (!deferredTables.has(k)) lastTursoWatermarks.set(k, v);
+      }
       if (changes > 0) {
         await flushDynamoOutbox(db);
         console.log(`EventFlow live Turso sync applied (${changes} row changes, ${regChanges} registration changes -> mirrored to DynamoDB)`);
