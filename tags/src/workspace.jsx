@@ -46,13 +46,26 @@ import { Bars } from './operations'
 function Edit({ type, value, close }) {
   const { act, call, companies, stalls, admin } = useApp()
   const [v, set] = useState({ company: companies?.[0]?.id, role: 'staff', active: true, ...value })
+  const [saving, setSaving] = useState(false)
   function change(k, x) {
     set({ ...v, [k]: x, ...(k === 'company' ? { stall: '' } : {}) })
   }
   const save = async (e) => {
     e.preventDefault()
-    const r = await act(() => call(type, v), 'Changes saved')
-    if (r) close()
+    if (saving) return
+    setSaving(true)
+    try {
+      const r = await act(() => call(type, v), (res) =>
+        res?.emailSent
+          ? 'Changes saved · Email sent'
+          : res?.emailError
+            ? `Changes saved · Email failed: ${res.emailError}`
+            : 'Changes saved'
+      )
+      if (r) close()
+    } finally {
+      setSaving(false)
+    }
   }
   const input = (k, label, required = false, kind = 'text') => (
     <Field
@@ -77,9 +90,9 @@ function Edit({ type, value, close }) {
       close={close}
       footer={
         <>
-          <Btn onClick={close}>Cancel</Btn>
-          <Btn form="editor" type="submit" kind="primary">
-            Save changes
+          <Btn onClick={close} disabled={saving}>Cancel</Btn>
+          <Btn form="editor" type="submit" kind="primary" busy={saving}>
+            {saving ? 'Saving…' : 'Save changes'}
           </Btn>
         </>
       }
@@ -95,6 +108,7 @@ function Edit({ type, value, close }) {
               {input('email', 'Email', false, 'email')}
               {input('phone', 'Phone', false, 'tel')}
             </div>
+            {input('password', 'Password', false, 'password')}
           </>
         )}
         {['stalls', 'team'].includes(type) && (

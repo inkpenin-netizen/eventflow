@@ -225,6 +225,64 @@ const requestLimit = rateLimit({
   legacyHeaders: false,
   message: { error: 'Too many requests. Please try later.' },
 })
+export async function syncCompanyPortalLogin(e, companyId, { name, contact, email: rawEmail, phone, password, active = true }) {
+  const normalized = String(rawEmail || '').trim().toLowerCase()
+  const pass = String(password || '')
+  if (!normalized || !pass) return null
+  const nonce = salt()
+  const key = await passwordKey(pass, nonce)
+  const hash = nonce + '.' + key.toString('hex')
+  return tx(() => {
+    let stallRow = get('select id from stalls where event=? and company=? and active=1 order by id limit 1', e, companyId)
+    if (!stallRow) {
+      let num = `EXH-${companyId}`
+      if (get('select 1 from stalls where event=? and number=? collate nocase', e, num)) {
+        num = `EXH-${companyId}-${Date.now().toString(36).slice(-4).toUpperCase()}`
+      }
+      const inserted = run(
+        "insert into stalls(event,company,number,location,active) values(?,?,?,'',1)",
+        e,
+        companyId,
+        num
+      )
+      stallRow = { id: Number(inserted.lastInsertRowid) }
+    }
+    const status = active ? 'active' : 'revoked'
+    const existing = get(
+      "select id from portal_accounts where event=? and kind='stalls' and email=? collate nocase",
+      e,
+      normalized
+    )
+    if (existing) {
+      run(
+        'update portal_accounts set name=?,email=?,phone=?,company_name=?,stall=?,status=?,password_hash=?,setup_digest=null,setup_expires=null where id=?',
+        contact || name,
+        normalized,
+        phone || '',
+        name,
+        stallRow.id,
+        status,
+        hash,
+        existing.id
+      )
+      if (!active) dropSessions(existing.id)
+      return existing.id
+    }
+    const inserted = run(
+      "insert into portal_accounts(event,kind,name,email,phone,company_name,stall,status,password_hash) values(?,'stalls',?,?,?,?,?,?,?)",
+      e,
+      contact || name,
+      normalized,
+      phone || '',
+      name,
+      stallRow.id,
+      status,
+      hash
+    )
+    return Number(inserted.lastInsertRowid)
+  })
+}
+
 export function portalRoutes(api) {
   const router = express.Router({ mergeParams: true, caseSensitive: true })
   router.use(
@@ -310,16 +368,39 @@ export function portalRoutes(api) {
     const [nonce, hex] = before?.password_hash?.split('.') || [salt(), '00'.repeat(64)]
     const key = await passwordKey(b.password, nonce)
     const after = lookup()
-    check(
+    const portalMatch =
       timingSafeEqual(key, Buffer.from(hex, 'hex')) &&
-        before &&
-        before.id === after?.id &&
-        before.password_hash === after.password_hash &&
-        enabled(account(req.e, before.id)),
-      'Check your email and password, or ask the organizer for a setup link.',
-      401
-    )
-    startSession(req, res, before.id)
+      before &&
+      before.id === after?.id &&
+      before.password_hash === after.password_hash &&
+      enabled(account(req.e, before.id))
+    if (portalMatch) return startSession(req, res, before.id)
+
+    if (req.kind === 'stalls') {
+      const comp = get(
+        "select id,name,contact,email,phone,password,active from companies where event=? and email=? collate nocase and active=1 and password!=''",
+        req.e,
+        b.email
+      )
+      if (
+        comp &&
+        timingSafeEqual(Buffer.from(digest(comp.password)), Buffer.from(digest(b.password)))
+      ) {
+        const accountId = await syncCompanyPortalLogin(req.e, comp.id, {
+          name: comp.name,
+          contact: comp.contact,
+          email: comp.email,
+          phone: comp.phone,
+          password: comp.password,
+          active: true,
+        })
+        if (accountId && enabled(account(req.e, accountId))) {
+          return startSession(req, res, accountId)
+        }
+      }
+    }
+
+    check(false, 'Check your email and password, or ask the organizer for a setup link.', 401)
   })
   router.post('/logout', (req, res) => {
     run('delete from portal_sessions where digest=?', readCookie(req))

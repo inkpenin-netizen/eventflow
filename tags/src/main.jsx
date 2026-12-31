@@ -172,7 +172,8 @@ function App() {
     try {
       const result = await fn()
       await refresh()
-      if (feedback) toast(feedback)
+      const text = typeof feedback === 'function' ? feedback(result) : feedback
+      if (text) toast(text)
       return result
     } catch (e) {
       toast(e.message, true)

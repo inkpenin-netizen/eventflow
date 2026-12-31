@@ -117,9 +117,9 @@ export const SYNC_TABLES = [
     ddb: 'eventflow_tag_companies',
     isTagTable: true,
     pk: { name: 'id', type: 'N' },
-    cols: ['id', 'event', 'name', 'contact', 'email', 'phone', 'description', 'logo', 'active'],
+    cols: ['id', 'event', 'name', 'contact', 'email', 'phone', 'description', 'logo', 'password', 'active'],
     sparseKeys: [],
-    defaults: { active: 1 },
+    defaults: { password: '', active: 1 },
   },
   {
     sql: 'stalls',
@@ -314,13 +314,23 @@ export async function ddbCall(action, payload, retries = 6) {
     const reqHeaders = { ...headers, authorization: `AWS4-HMAC-SHA256 Credential=${accessKeyId}/${scope}, SignedHeaders=${signedHeaders}, Signature=${signature}` };
     delete reqHeaders.host;
 
-    const res = await fetch(`https://${host}/`, {
-      method: 'POST',
-      headers: reqHeaders,
-      body,
-      signal: AbortSignal.timeout(30_000),
-    });
-    const text = await res.text();
+    let res;
+    let text;
+    try {
+      res = await fetch(`https://${host}/`, {
+        method: 'POST',
+        headers: reqHeaders,
+        body,
+        signal: AbortSignal.timeout(30_000),
+      });
+      text = await res.text();
+    } catch (netErr) {
+      if (attempt < retries) {
+        await sleep(Math.min(4000, 250 * 2 ** attempt));
+        continue;
+      }
+      throw netErr;
+    }
     let data;
     try { data = text ? JSON.parse(text) : {}; } catch { data = { message: text }; }
     if (res.ok) return data;
@@ -451,6 +461,10 @@ function dropTriggers(db) {
 }
 
   function ensureSyncMeta(db) {
+    const companyCols = db.prepare('PRAGMA table_info(companies)').all();
+    if (companyCols.length && !companyCols.some((c) => c.name === 'password')) {
+      db.exec("ALTER TABLE companies ADD COLUMN password TEXT DEFAULT ''");
+    }
     db.exec(`
     CREATE TABLE IF NOT EXISTS _ddb_outbox (
       seq INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -502,11 +516,15 @@ function dropTriggers(db) {
     // If a previous run exited ungracefully with pending outbox writes, flush them before pulling
     await flushDynamoOutbox(db);
 
-    const pulled = await Promise.all(SYNC_TABLES.map(async (spec) => {
-      const items = await scanAll(spec.ddb);
-      const rows = items.map((it) => itemToRow(it, spec)).filter((r) => !spec.skipPull?.(r));
-      return { spec, rows };
-    }));
+    const pulled = [];
+    for (let i = 0; i < SYNC_TABLES.length; i += 6) {
+      const chunk = await Promise.all(SYNC_TABLES.slice(i, i + 6).map(async (spec) => {
+        const items = await scanAll(spec.ddb);
+        const rows = items.map((it) => itemToRow(it, spec)).filter((r) => !spec.skipPull?.(r));
+        return { spec, rows };
+      }));
+      pulled.push(...chunk);
+    }
 
     dropTriggers(db);
     db.exec('PRAGMA foreign_keys = OFF;');

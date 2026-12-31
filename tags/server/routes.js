@@ -8,7 +8,8 @@ import { pdf } from './print.js'
 import { upload } from './upload.js'
 import { eventFromRow, register, tokenFromInput } from '../../src/api.js'
 import { listing, summary } from './reports.js'
-import { management } from './portals.js'
+import { management, syncCompanyPortalLogin } from './portals.js'
+import { sendExhibitorCredentialsEmail } from './mailer.js'
 const api = express.Router()
 export default api
 const allow =
@@ -552,29 +553,88 @@ write('consent', admin, (req, b, e, u) => {
   )
   audit(e, u, 'Registration permissions updated', v.id)
 })
-write('companies', admin, (req, b, e, u) => {
-  const values = [
-    label.parse(b.name),
-    ...['contact', 'email', 'phone', 'description', 'logo'].map((k) => short.parse(b[k])),
-  ]
-  if (b.id)
-    check(
-      run(
-        'update companies set name=?,contact=?,email=?,phone=?,description=?,logo=?,active=? where id=? and event=?',
-        ...values,
-        +!!b.active,
-        id.parse(b.id),
-        e
-      ).changes,
-      'Company not found.'
-    )
-  else
-    run(
-      'insert into companies(name,contact,email,phone,description,logo,event) values(?,?,?,?,?,?,?)',
-      ...values,
-      e
-    )
-  audit(e, u, 'Exhibitor saved', b.name)
+api.post('/companies', admin, async (req, res, next) => {
+  try {
+    const { uid: u, e, body: b, ev } = req
+    check(b && typeof b === 'object', 'JSON body required.')
+    check(!['archived', 'inactive'].includes(ev.status), 'This event is inactive.')
+    const companyName = label.parse(b.name)
+    const [contact, email, phone, description, logo, password] = [
+      'contact',
+      'email',
+      'phone',
+      'description',
+      'logo',
+      'password',
+    ].map((k) => short.parse(b[k]))
+    const values = [companyName, contact, email, phone, description, logo, password]
+    const { shouldEmail, companyId, active } = tx(() => {
+      let send = Boolean(email)
+      let companyId
+      let active = true
+      if (b.id) {
+        const cid = id.parse(b.id)
+        active = !!b.active
+        check(
+          run(
+            'update companies set name=?,contact=?,email=?,phone=?,description=?,logo=?,password=?,active=? where id=? and event=?',
+            ...values,
+            +active,
+            cid,
+            e
+          ).changes,
+          'Company not found.'
+        )
+        companyId = cid
+        send = Boolean(email)
+      } else {
+        const inserted = run(
+          'insert into companies(name,contact,email,phone,description,logo,password,event) values(?,?,?,?,?,?,?,?)',
+          ...values,
+          e
+        )
+        companyId = Number(inserted.lastInsertRowid)
+      }
+      audit(e, u, 'Exhibitor saved', companyName)
+      return { shouldEmail: send, companyId, active }
+    })
+
+    if (email && password) {
+      await syncCompanyPortalLogin(e, companyId, {
+        name: companyName,
+        contact,
+        email,
+        phone,
+        password,
+        active,
+      })
+    }
+
+    let emailSent = false
+    let emailError = null
+    if (shouldEmail) {
+      try {
+        const info = await sendExhibitorCredentialsEmail(
+          {
+            to: email,
+            companyName,
+            contactName: contact,
+            password,
+            eventName: ev?.name,
+          },
+          req.ef?.env || process.env
+        )
+        emailSent = true
+        console.log(`Exhibitor credentials email sent to ${email} (${info.provider})`)
+      } catch (err) {
+        emailError = err?.message || 'Email delivery failed.'
+        console.error(`Exhibitor credentials email failed for ${email}:`, emailError)
+      }
+    }
+    res.json({ ok: true, emailSent, emailError })
+  } catch (err) {
+    next(err)
+  }
 })
 write('stalls', admin, (req, b, e, u) => {
   const company = id.parse(b.company)

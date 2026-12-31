@@ -30,6 +30,10 @@ export function tx(f) {
 export const digest = (s) => createHash('sha256').update(s).digest('hex')
 export const salt = () => randomBytes(24).toString('base64url')
 export function init() {
+  const cols = all('pragma table_info(companies)')
+  if (cols.length && !cols.some((c) => c.name === 'password')) {
+    db.exec("ALTER TABLE companies ADD COLUMN password TEXT DEFAULT ''")
+  }
   tx(() => {
     const id = 'genz-agri-expo-2027'
     if (get('select 1 from events where id=?', id) && !get('select 1 from templates where event=?', id))

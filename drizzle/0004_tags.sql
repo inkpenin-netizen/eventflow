@@ -4,7 +4,7 @@ CREATE TABLE tag_consent(visitor TEXT PRIMARY KEY REFERENCES registrations,categ
 --> statement-breakpoint
 CREATE VIEW visitors AS SELECT r.id,r.id as ref,r.token as ticket,r.event_id as event,r.name,r.mobile,r.email,json_extract(r.form_values,'$.organization') as company,r.form_values as details,coalesce(c.category,'Visitor') as category,coalesce(c.source,'Online') as source,coalesce(c.sharing,0) as consent,r.status!='active' as revoked,r.created_at as created FROM registrations r LEFT JOIN tag_consent c ON r.id=c.visitor;
 --> statement-breakpoint
-CREATE TABLE companies(id INTEGER PRIMARY KEY,event TEXT REFERENCES events,name TEXT,contact TEXT,email TEXT,phone TEXT,description TEXT,logo TEXT,active INTEGER DEFAULT 1,UNIQUE(event,name));
+CREATE TABLE companies(id INTEGER PRIMARY KEY,event TEXT REFERENCES events,name TEXT,contact TEXT,email TEXT,phone TEXT,description TEXT,logo TEXT,password TEXT DEFAULT '',active INTEGER DEFAULT 1,UNIQUE(event,name));
 --> statement-breakpoint
 CREATE TABLE stalls(id INTEGER PRIMARY KEY,event TEXT REFERENCES events,company INTEGER REFERENCES companies,number TEXT,location TEXT,active INTEGER DEFAULT 1,UNIQUE(event,number));
 --> statement-breakpoint

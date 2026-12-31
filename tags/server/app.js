@@ -29,10 +29,14 @@ const app = express()
 const DB = await createDatabase(dbFile, '../drizzle')
 let ddbSync = null
 if (useDynamo) {
-  const synced = await hydrateFromDynamoDB(db)
-  console.log(
-    `EventFlow DynamoDB synced (${synced.events} events, ${synced.registrations} registrations, ${synced.totalRows} rows)`
-  )
+  try {
+    const synced = await hydrateFromDynamoDB(db)
+    console.log(
+      `EventFlow DynamoDB synced (${synced.events} events, ${synced.registrations} registrations, ${synced.totalRows} rows)`
+    )
+  } catch (err) {
+    console.error('EventFlow DynamoDB initial sync failed (using local cache, will keep retrying):', err?.message || err)
+  }
   ddbSync = startDynamoSyncLoop(db)
 }
 const env = {
