@@ -19,6 +19,8 @@ import {
   Printer,
   QrCode,
   LockKeyhole,
+  Eye,
+  EyeOff,
 } from 'lucide-react'
 import {
   Btn,
@@ -47,6 +49,7 @@ function Edit({ type, value, close }) {
   const { act, call, companies, stalls, admin } = useApp()
   const [v, set] = useState({ company: companies?.[0]?.id, role: 'staff', active: true, ...value })
   const [saving, setSaving] = useState(false)
+  const [showPassword, setShowPassword] = useState(false)
   function change(k, x) {
     set({ ...v, [k]: x, ...(k === 'company' ? { stall: '' } : {}) })
   }
@@ -108,7 +111,15 @@ function Edit({ type, value, close }) {
               {input('email', 'Email', false, 'email')}
               {input('phone', 'Phone', false, 'tel')}
             </div>
-            {input('password', 'Password', false, 'password')}
+            <div className="passwordBox">
+              {input('password', 'Password', false, showPassword ? 'text' : 'password')}
+              <Btn
+                icon={showPassword ? EyeOff : Eye}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                kind="flat"
+                onClick={() => setShowPassword(!showPassword)}
+              />
+            </div>
           </>
         )}
         {['stalls', 'team'].includes(type) && (

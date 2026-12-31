@@ -87,7 +87,7 @@ export function markAssigned(e, uid, t, v, previous = null, reason = null) {
   check(t?.status === 'AVAILABLE', 'This tag is unavailable.', 409)
   check(!v.revoked && t.category === v.category, 'Check registration eligibility and pass category.', 409)
   check(
-    !get("select 1 from tags where event=? and visitor=? and status='ASSIGNED'", e, v.id),
+    !get("select 1 from tags where visitor=? and status='ASSIGNED'", v.id),
     'Visitor already has a locked tag.',
     409
   )

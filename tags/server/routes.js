@@ -1,7 +1,7 @@
 import express from 'express'
 import multer from 'multer'
 import { z } from 'zod'
-import { get, all, run, tx, check, fail, json, markAssigned, audit, dir, artPath, digest } from './db.js'
+import { get, all, run, tx, check, fail, json, markAssigned, audit, dir, artPath, digest, event } from './db.js'
 import { label, short, id, tagSchema, paperSchema, validate } from './validation.js'
 import { fields, priorities, statuses } from '../shared.js'
 import { pdf } from './print.js'
@@ -34,26 +34,25 @@ const batch = (e, id) => {
 const complete =
   "exists(select 1 from jobs j where j.batch=t.batch and j.kind='GENERATE' and j.status='COMPLETED')"
 const byTag = (e, code, manual = true) => {
-  const t = get(
-    'select t.*,a.category from tags t join batches b on b.id=t.batch join templates a on a.id=b.template where t.event=? and (t.token=? or t.serial=?) and ' +
-      complete,
-    e,
-    label.parse(code),
-    manual ? code.toUpperCase() : ''
-  )
-  check(t, 'This tag is invalid or belongs to another event.', 404)
+  const token = label.parse(code)
+  const serial = manual ? code.toUpperCase() : ''
+  const sql =
+    'select t.*,a.category from tags t join batches b on b.id=t.batch join templates a on a.id=b.template where '
+  const t =
+    get(sql + 't.event=? and (t.token=? or t.serial=?) and ' + complete, e, token, serial) ||
+    get(sql + '(t.token=? or t.serial=?) and ' + complete, token, serial)
+  check(t, 'This tag is invalid.', 404)
   return t
 }
 function visitor(e, code) {
   const input = z.string().trim().min(1).max(1500).parse(code)
   const token = tokenFromInput(input)
-  const v = get(
-    "select v.id,v.name,v.company,v.category,v.consent,v.revoked,t.serial from visitors v left join tags t on t.visitor=v.id and t.status='ASSIGNED' where v.event=? and " +
-      (token ? 'v.ticket=?' : 'v.id=?'),
-    e,
-    token || input
-  )
-  check(v, 'Ticket not found in this event.', 404)
+  const matchCol = token ? 'v.ticket=?' : 'v.id=?'
+  const matchVal = token || input
+  const sql =
+    "select v.id,v.event,v.name,v.company,v.category,v.consent,v.revoked,t.serial,ev.name as eventName from visitors v left join events ev on ev.id=v.event left join tags t on t.visitor=v.id and t.status='ASSIGNED' where "
+  const v = get(sql + 'v.event=? and ' + matchCol, e, matchVal) || get(sql + matchCol, matchVal)
+  check(v, 'Ticket not found.', 404)
   check(!v.revoked, 'Registration has been cancelled.', 409)
   return v
 }
@@ -431,21 +430,25 @@ write('ticket', desk, (req, b, e) => {
   } else if (/^[+() 0-9.-]{8,19}$/.test(input)) {
     let mobile = input.replace(/[^0-9]/g, '')
     if (mobile.length === 10) mobile = '91' + mobile
-    const matches = all(
+    let matches = all(
       "select id from registrations where event_id=? and mobile=? and status='active' limit 2",
       e,
       '+' + mobile
     )
+    if (!matches.length) {
+      matches = all("select id from registrations where mobile=? and status='active' limit 2", '+' + mobile)
+    }
     check(matches.length === 1, 'No single active match. Use the ticket or registration ID.', 404)
     lookup = matches[0].id
   }
   const v = visitor(e, lookup)
   // Resolve the current registration only at the authorized desk. Stall lookups
   // use a separate consent-filtered projection and never receive this object.
-  const record = get('select mobile,email,form_values from registrations where event_id=? and id=?', e, v.id)
+  const record = get('select event_id,mobile,email,form_values from registrations where id=?', v.id)
   const saved = JSON.parse(record.form_values)
+  const visitorEv = event(record.event_id) || req.ev
   const details = Object.fromEntries(
-    req.ev.fields.filter((f) => Object.hasOwn(saved, f.key)).map((f) => [f.key, saved[f.key]])
+    visitorEv.fields.filter((f) => Object.hasOwn(saved, f.key)).map((f) => [f.key, saved[f.key]])
   )
   return { ...v, mobile: record.mobile, email: record.email, details, fromWristband }
 })
@@ -461,8 +464,11 @@ write('validate', desk, (req, b, e) => {
 write('assign', desk, (req, b, e, u) => {
   const v = visitor(e, b.visitor),
     t = byTag(e, b.code)
+  const tagEvent = t.event || e
+  const visitorEvent = v.event || e
+  const visitorEv = event(visitorEvent) || req.ev
   const existing = t.status === 'ASSIGNED' && t.visitor === v.id
-  if (!existing) markAssigned(e, u, t, v)
+  if (!existing) markAssigned(tagEvent, u, t, v)
   if (typeof b.sharing === 'boolean' && +b.sharing !== v.consent)
     audit(e, u, b.sharing ? 'Sharing approved' : 'Sharing withdrawn', v.id)
   if (typeof b.sharing === 'boolean')
@@ -470,19 +476,19 @@ write('assign', desk, (req, b, e, u) => {
       'insert into tag_consent(visitor,sharing,notice) values(?,?,?) on conflict(visitor) do update set sharing=excluded.sharing,notice=excluded.notice,updated=CURRENT_TIMESTAMP',
       v.id,
       +b.sharing,
-      req.ev.privacy
+      visitorEv.privacy || req.ev.privacy
     )
   let admission = 'Not recorded'
   if (b.admit === true) {
     const n = new Date(),
       now = n.toISOString(),
       day = new Date(+n + 19800000).toISOString().slice(0, 10),
-      k = req.ev.attendanceMode === 'daily' ? day : '*'
+      k = visitorEv.attendanceMode === 'daily' ? day : '*'
     const key = crypto.randomUUID(),
       counter = label.parse(req.grant?.counter || b.counter || 'Main entry')
     const added = run(
       'insert into attendance(event_id,visitor_id,attendance_day,event_day,attempt_id,checked_at,actor_id,desk) values(?,?,?,?,?,?,?,?) on conflict(event_id,visitor_id,attendance_day) do nothing',
-      e,
+      visitorEvent,
       v.id,
       k,
       day,
@@ -503,7 +509,7 @@ write('assign', desk, (req, b, e, u) => {
     run(
       'insert into scan_logs(id,event_id,visitor_id,event_day,outcome,scanned_at,actor_id,desk) values(?,?,?,?,?,?,?,?)',
       key,
-      e,
+      visitorEvent,
       v.id,
       day,
       added ? 'verified' : 'duplicate',
@@ -513,7 +519,7 @@ write('assign', desk, (req, b, e, u) => {
     )
     run(
       'insert into admissions(event,visitor,tag,operator,counter) values(?,?,?,?,?)',
-      e,
+      tagEvent,
       v.id,
       t.id,
       u,
