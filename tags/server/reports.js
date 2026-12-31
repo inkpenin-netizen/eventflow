@@ -67,7 +67,7 @@ export function listing(req, res, forceType) {
   } else if (f.type === 'history') {
     check(admin || role === 'operator', 'Access denied.', 403)
     q =
-      'select a.id,v.name,t.serial,a.counter,a.created from admissions a join visitors v on v.id=a.visitor join tags t on t.id=a.tag where a.event=? and (? or a.operator=?)'
+      "select a.id,v.name,coalesce(t.serial,'—') as serial,a.counter,a.created from admissions a join visitors v on v.id=a.visitor left join tags t on t.id=a.tag where a.event=? and (? or a.operator=?)"
     args.push(+admin, uid)
     order = 'a.id desc'
     search = 'v.name||t.serial'

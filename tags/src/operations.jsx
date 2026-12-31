@@ -331,6 +331,7 @@ export function Entry() {
     [result, show] = useState(),
     [error, fail] = useState(''),
     [pending, wait] = useState(false)
+  const attendanceOnly = visitor ? !!visitor.attendanceOnly : !!event.attendanceOnly
   const verify = async (code) => {
     const v = await call('ticket', { code })
     select(v)
@@ -365,7 +366,10 @@ export function Entry() {
     wait(true)
     fail('')
     try {
-      const r = await call('assign', { visitor: visitor.id, code, sharing, admit, counter })
+      const payload = attendanceOnly
+        ? { visitor: visitor.id, admit: true, counter }
+        : { visitor: visitor.id, code, sharing, admit, counter }
+      const r = await call('assign', payload)
       if (!assignedCounter) localStorage.setItem('counter', counter)
       show(r)
       navigator.vibrate?.(80)
@@ -420,7 +424,8 @@ export function Entry() {
                 <CheckCircle2 />
                 <h2>{result.admission === 'Not recorded' ? 'Tag locked' : result.admission}</h2>
                 <p>
-                  {visitor.name} · {result.serial}
+                  {visitor.name}
+                  {result.serial ? ` · ${result.serial}` : ` · ${visitor.eventName || event.name}`}
                 </p>
                 <Btn kind="primary" onClick={reset}>
                   Scan next visitor
@@ -431,15 +436,22 @@ export function Entry() {
             <Card
               title={
                 visitor
-                  ? tag
-                    ? visitor.serial
-                      ? 'Linked visitor'
-                      : 'Confirm assignment'
-                    : 'Verify wristband'
+                  ? attendanceOnly
+                    ? 'Confirm attendance'
+                    : tag
+                      ? visitor.serial
+                        ? 'Linked visitor'
+                        : 'Confirm assignment'
+                      : 'Verify wristband'
                   : 'Verify visitor ticket'
               }
               icon={Ticket}
-              action={<Badge>Step {visitor ? (tag ? 3 : 2) : 1} / 3</Badge>}
+              action={
+                <Badge>
+                  Step {visitor ? (attendanceOnly || tag ? (attendanceOnly ? 2 : 3) : 2) : 1} /{' '}
+                  {attendanceOnly ? 2 : 3}
+                </Badge>
+              }
             >
               <div className="formPad stack">
                 {visitor && <VisitorDetails person={visitor} fields={event.fields} desk />}
@@ -447,9 +459,32 @@ export function Entry() {
                   <Reader
                     key="ticket"
                     title="Scan visitor ticket"
-                    hint="Ticket, mobile, registration ID or linked wristband QR"
+                    hint={
+                      attendanceOnly
+                        ? 'Ticket QR, mobile number or registration ID'
+                        : 'Ticket, mobile, registration ID or linked wristband QR'
+                    }
                     onCode={verify}
                   />
+                ) : attendanceOnly ? (
+                  <>
+                    <Badge>{visitor.eventName || event.name}</Badge>
+                    <Field
+                      label="Counter"
+                      readOnly={!!assignedCounter}
+                      value={counter}
+                      onChange={(e) => locate(e.target.value)}
+                    />
+                    <p>Attendance-only check-in for {visitor.eventName || event.name}. No wristband tag is required.</p>
+                    <Btn kind="primary" icon={CheckCircle2} busy={pending} onClick={assign}>
+                      Mark present
+                    </Btn>
+                    {error && (
+                      <div role="alert" className="warn">
+                        {error}
+                      </div>
+                    )}
+                  </>
                 ) : !tag ? (
                   <Reader
                     key="tag"

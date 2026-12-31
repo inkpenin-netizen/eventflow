@@ -44,13 +44,15 @@ const byTag = (e, code, manual = true) => {
   check(t, 'This tag is invalid.', 404)
   return t
 }
+const isAttendanceOnly = (ev) => Boolean(ev?.attendanceOnly) || /star[- ]?night/i.test(`${ev?.slug || ''} ${ev?.name || ''}`)
+
 function visitor(e, code) {
   const input = z.string().trim().min(1).max(1500).parse(code)
   const token = tokenFromInput(input)
   const matchCol = token ? 'v.ticket=?' : 'v.id=?'
   const matchVal = token || input
   const sql =
-    "select v.id,v.event,v.name,v.company,v.category,v.consent,v.revoked,t.serial,ev.name as eventName from visitors v left join events ev on ev.id=v.event left join tags t on t.visitor=v.id and t.status='ASSIGNED' where "
+    "select v.id,v.event,v.name,v.company,v.category,v.consent,v.revoked,t.serial,ev.name as eventName,ev.slug as eventSlug from visitors v left join events ev on ev.id=v.event left join tags t on t.visitor=v.id and t.status='ASSIGNED' where "
   const v = get(sql + 'v.event=? and ' + matchCol, e, matchVal) || get(sql + matchCol, matchVal)
   check(v, 'Ticket not found.', 404)
   check(!v.revoked, 'Registration has been cancelled.', 409)
@@ -447,10 +449,11 @@ write('ticket', desk, (req, b, e) => {
   const record = get('select event_id,mobile,email,form_values from registrations where id=?', v.id)
   const saved = JSON.parse(record.form_values)
   const visitorEv = event(record.event_id) || req.ev
+  const attendanceOnly = isAttendanceOnly(visitorEv)
   const details = Object.fromEntries(
     visitorEv.fields.filter((f) => Object.hasOwn(saved, f.key)).map((f) => [f.key, saved[f.key]])
   )
-  return { ...v, mobile: record.mobile, email: record.email, details, fromWristband }
+  return { ...v, mobile: record.mobile, email: record.email, details, fromWristband, attendanceOnly }
 })
 write('validate', desk, (req, b, e) => {
   const t = byTag(e, b.code)
@@ -462,11 +465,62 @@ write('validate', desk, (req, b, e) => {
   return { serial: t.serial, category: t.category, status: t.status }
 })
 write('assign', desk, (req, b, e, u) => {
-  const v = visitor(e, b.visitor),
-    t = byTag(e, b.code)
-  const tagEvent = t.event || e
+  const v = visitor(e, b.visitor)
   const visitorEvent = v.event || e
   const visitorEv = event(visitorEvent) || req.ev
+  const attendanceOnly = isAttendanceOnly(visitorEv)
+
+  if (attendanceOnly) {
+    const n = new Date(),
+      now = n.toISOString(),
+      day = new Date(+n + 19800000).toISOString().slice(0, 10),
+      k = visitorEv.attendanceMode === 'daily' ? day : '*'
+    const key = crypto.randomUUID(),
+      counter = label.parse(req.grant?.counter || b.counter || 'Main entry')
+    const added = run(
+      'insert into attendance(event_id,visitor_id,attendance_day,event_day,attempt_id,checked_at,actor_id,desk) values(?,?,?,?,?,?,?,?) on conflict(event_id,visitor_id,attendance_day) do nothing',
+      visitorEvent,
+      v.id,
+      k,
+      day,
+      key,
+      now,
+      u,
+      counter
+    ).changes
+    if (!added) {
+      check(req.ev.settings.reentry === 'Allow', 'Already admitted. Re-entry is disabled.', 409)
+      check(
+        !get("select 1 from admissions where visitor=? and created>datetime('now','-15 seconds')", v.id),
+        'Duplicate entry scan. Already admitted.',
+        409
+      )
+    }
+    const admission = added ? 'Admitted' : 'Re-entry'
+    run(
+      'insert into scan_logs(id,event_id,visitor_id,event_day,outcome,scanned_at,actor_id,desk) values(?,?,?,?,?,?,?,?)',
+      key,
+      visitorEvent,
+      v.id,
+      day,
+      added ? 'verified' : 'duplicate',
+      now,
+      u,
+      counter
+    )
+    run(
+      'insert into admissions(event,visitor,tag,operator,counter) values(?,?,null,?,?)',
+      visitorEvent,
+      v.id,
+      u,
+      counter
+    )
+    audit(e, u, 'Attendance recorded', v.id + ' · ' + admission)
+    return { serial: null, admission }
+  }
+
+  const t = byTag(e, b.code)
+  const tagEvent = t.event || e
   const existing = t.status === 'ASSIGNED' && t.visitor === v.id
   if (!existing) markAssigned(tagEvent, u, t, v)
   if (typeof b.sharing === 'boolean' && +b.sharing !== v.consent)

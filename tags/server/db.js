@@ -56,6 +56,7 @@ export function event(id) {
   const fields = (rawFields || [])
     .filter((f) => f.key !== 'whatsapp')
     .map((f) => (f.key === 'email' ? { ...f, required: false } : f))
+  const attendanceOnly = /star[- ]?night/i.test(`${row.slug || ''} ${row.name || ''}`)
   return {
     id,
     name: row.name,
@@ -65,6 +66,7 @@ export function event(id) {
     fields,
     privacy,
     attendanceMode,
+    attendanceOnly,
     date: row.starts_on,
     settings: {
       ...policy,
