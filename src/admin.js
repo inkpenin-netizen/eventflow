@@ -147,7 +147,7 @@ function eventHero(event) {
   try {
     const custom = new URL(event.banner, location.origin);
     if (event.banner && ['http:', 'https:', 'data:'].includes(custom.protocol) && !/['"()<>\\\n\r]/.test(event.banner)) image = event.banner;
-  } catch {}
+  } catch { }
   const art = image ? `url('${safe(image)}')` : 'none';
   return `<section class="event-hero" style="--event-art: ${art}">
     <div class="event-main">${badge(eventStatus(event))}
@@ -224,7 +224,7 @@ function chart(event, stats, period, kind = 'attended') {
   const unit = kind === 'attended' ? 'Check-ins' : 'Registrations';
   return `<section class="card card-pad chart">
     <div class="card-head"><div><h2>${label}</h2><p>${kind === 'attended' ? 'Check-ins by day' : 'Registrations by day'}</p></div>
-      <label><span class="sr-only">${label} date range</span><select data-chart-period="${kind}">${optionValues([['event','Event dates'], ['7','Last 7 days'], ['30','Last 30 days']], period)}</select></label>
+      <label><span class="sr-only">${label} date range</span><select data-chart-period="${kind}">${optionValues([['event', 'Event dates'], ['7', 'Last 7 days'], ['30', 'Last 30 days']], period)}</select></label>
     </div>
     <svg class="chart-svg" viewBox="0 15 546 174" role="img" aria-label="${safe(`${label}. ${data.map(row => `${shortDate.format(new Date(row.date))}: ${row[kind] ?? 0}`).join('; ')}`)}">${labels}${points}</svg>
     <div class="chart-note"><span class="chart-key">${unit}</span>${!data.some(row => Number(row[kind])) ? `<span>None in this date range</span>` : ''}</div>
@@ -304,9 +304,9 @@ function eventEditor(event = {}) {
       ${labeledInput('Secondary contact', 'phone2', event.phone2, 'tel')}
       ${labeledInput('Registration opens (IST)', 'registrationOpens', dateLocalValue(event.registrationOpens), 'datetime-local')}
       ${labeledInput('Registration closes (IST)', 'registrationCloses', dateLocalValue(event.registrationCloses), 'datetime-local')}
-      <label class="field-label">Attendance mode<select class="field" name="attendanceMode">${optionValues([['single','Once per event'],['daily','Once per event day']], event.attendanceMode || 'single')}</select></label>
-      <label class="field-label">Registration status<select class="field" name="status">${optionValues([['draft','Draft'],['published','Open registration'],['active','Active'],['closed','Closed'],['inactive','Inactive'],['archived','Archived']], event.status || 'draft')}</select></label>
-      <label class="field-label wide">Duplicate registration rule<select class="field" name="duplicateRule">${optionValues([['mobile','Match mobile number'],['email','Match email address'],['mobile_or_email','Match mobile number or email address'],['none','Allow repeat registrations']], event.duplicateRule || 'mobile')}</select></label>
+      <label class="field-label">Attendance mode<select class="field" name="attendanceMode">${optionValues([['single', 'Once per event'], ['daily', 'Once per event day']], event.attendanceMode || 'single')}</select></label>
+      <label class="field-label">Registration status<select class="field" name="status">${optionValues([['draft', 'Draft'], ['published', 'Open registration'], ['active', 'Active'], ['closed', 'Closed'], ['inactive', 'Inactive'], ['archived', 'Archived']], event.status || 'draft')}</select></label>
+      <label class="field-label wide">Duplicate registration rule<select class="field" name="duplicateRule">${optionValues([['mobile', 'Match mobile number'], ['email', 'Match email address'], ['mobile_or_email', 'Match mobile number or email address'], ['none', 'Allow repeat registrations']], event.duplicateRule || 'mobile')}</select></label>
       ${labeledInput('Event logo URL', 'logo', event.logo?.startsWith('data:') ? '' : event.logo, 'text')}
       ${labeledInput('Upload logo', 'logoFile', '', 'file', 'accept="image/png,image/jpeg,image/webp"')}
       ${labeledInput('Event banner URL', 'banner', event.banner?.startsWith('data:') ? '' : event.banner, 'text')}
@@ -324,14 +324,14 @@ function formBuilder(event, fields) {
       <div class="card-head"><div><h2>Form fields</h2><p>Drag to reorder, or use the move buttons.</p></div></div>
       <div class="builder-list">
         ${fields.map((field, index) => {
-          const typeOptions = [['text','Text'],['tel','Phone'],['email','Email'],['number','Number'],['select','Dropdown'],['radio','Radio choices'],['checkbox','Checkbox'],['textarea','Long text'],['date','Date']];
-          const core = field.key === 'name';
-          return `<div class="builder-row" data-row="${index}">
+    const typeOptions = [['text', 'Text'], ['tel', 'Phone'], ['email', 'Email'], ['number', 'Number'], ['select', 'Dropdown'], ['radio', 'Radio choices'], ['checkbox', 'Checkbox'], ['textarea', 'Long text'], ['date', 'Date']];
+    const core = field.key === 'name';
+    return `<div class="builder-row" data-row="${index}">
             <span class="builder-drag" draggable="true" aria-hidden="true" data-drag="${index}">${icon('drag', 17)}</span>
             <div class="field-grid">
               <label class="field-label">Label<input class="field" data-field="label" required maxlength="90" value="${safe(field.label)}"></label>
               <label class="field-label">Type<select class="field" data-field="type" ${core ? 'disabled' : ''}>${optionValues(typeOptions, field.type === 'phone' ? 'tel' : field.type)}</select></label>
-              ${['select','radio'].includes(field.type) ? `<label class="field-label wide">Choices<input class="field" data-field="options" placeholder="Farmer, Student, Business" value="${safe((field.options || []).join(', '))}" required><small>Separate choices with commas.</small></label>` : ''}
+              ${['select', 'radio'].includes(field.type) ? `<label class="field-label wide">Choices<input class="field" data-field="options" placeholder="Farmer, Student, Business" value="${safe((field.options || []).join(', '))}" required><small>Separate choices with commas.</small></label>` : ''}
               <label class="check-label wide"><input data-field="required" type="checkbox" ${field.required ? 'checked' : ''} ${core ? 'disabled' : ''}> Required</label>
             </div>
             <div class="builder-controls">
@@ -340,7 +340,7 @@ function formBuilder(event, fields) {
               ${iconButton('Remove field', 'close', `data-action="remove-field" data-id="${index}" ${core ? 'disabled' : ''}`, 'btn-outline')}
             </div>
           </div>`;
-        }).join('')}
+  }).join('')}
       </div>
       <div class="toolbar">${button('Add field', 'plus', 'data-action="add-field"', 'btn-outline')}</div>
       ${labeledArea('Privacy notice', 'privacy', event.privacy || 'Your details are used to issue your pass and record event attendance.', 'maxlength="1500" required')}
@@ -501,8 +501,8 @@ export function renderAdmin(root, session) {
       <a class="brand" href="#overview"><span class="brand-icon">${icon('logo')}</span>EventFlow</a>
       <div class="nav-title">Workspace</div>
       <nav class="side-nav">
-        ${window.eventFlowTags ? '<a class="side-link" href="/tags">'+icon('scan')+'Smart tags</a>' : ''}
-        ${deskOnly() ? sideLink('events') : ['overview','events','forms','visitors','reports'].map(sideLink).join('')}
+        ${window.eventFlowTags ? '<a class="side-link" href="/tags">' + icon('scan') + 'Smart tags</a>' : ''}
+        ${deskOnly() ? sideLink('events') : ['overview', 'events', 'forms', 'visitors', 'reports'].map(sideLink).join('')}
         ${event ? `<a class="side-link" href="${safe(deskLink(event))}">${icon('scan')}QR check-in desk</a>` : ''}
       </nav>
       ${!deskOnly() ? `<div class="nav-title">Management</div><nav class="side-nav">${sideLink('settings')}${owner() ? sideLink('staff') : ''}</nav>` : ''}
@@ -542,7 +542,7 @@ export function renderAdmin(root, session) {
       `<section class="card plain-panel">
         <form data-form="search" class="toolbar" style="margin-bottom:0">
           <label class="query">${icon('search')}<span class="sr-only">Find visitors</span><input name="q" placeholder="Name, mobile or visitor ID" value="${safe(q)}"></label>
-          <label><span class="sr-only">Visitor status</span><select name="status">${optionValues([['all','All statuses'], ['pending','Pending'], ['checked_in','Checked in'], ['cancelled','Cancelled']], status)}</select></label>
+          <label><span class="sr-only">Visitor status</span><select name="status">${optionValues([['all', 'All statuses'], ['pending', 'Pending'], ['checked_in', 'Checked in'], ['cancelled', 'Cancelled']], status)}</select></label>
           <label><span class="sr-only">Registration date from</span><input name="from" type="date" value="${safe(from)}" title="Registration date from"></label>
           <label><span class="sr-only">Registration date to</span><input name="to" type="date" value="${safe(to)}" title="Registration date to"></label>
           <button type="submit" class="btn btn-primary">Filter</button>
@@ -579,7 +579,7 @@ export function renderAdmin(root, session) {
         <section class="card card-pad"><div class="card-head"><div><h2>Visitor categories</h2><p>Registrations by category</p></div></div>
           ${groups.length ? `<div class="bar-list">${groups.map(group => `<div class="bar-item"><b><span>${safe(group.label || 'No category')}</span><span>${formatCount(group.count)}</span></b>
             <progress value="${Number(group.count) || 0}" max="${categoryMax}" aria-label="${safe(group.label || 'No category')}"></progress></div>`).join('')}</div>` : empty('chart', 'No categories yet', 'Category counts appear as visitors register.')}`
-          + `</section>${chart(event, state.stats, state.periods.attended, 'attended')}
+      + `</section>${chart(event, state.stats, state.periods.attended, 'attended')}
         <section class="card card-pad"><div class="card-head"><div><h2>Duplicate scans</h2><p>Attempts to reuse a checked-in pass</p></div><div class="action-icon">${icon('scan')}</div></div>
           <strong style="font-size:30px">${formatCount(state.stats?.duplicates)}</strong>
         </section>
@@ -719,7 +719,7 @@ export function renderAdmin(root, session) {
       ...field,
       type: ({ phone: 'tel', dropdown: 'select' })[field.type] || field.type
     }));
-    try { localStorage.setItem('eventflow-event', slug); } catch {}
+    try { localStorage.setItem('eventflow-event', slug); } catch { }
   }
 
   async function loadEvents() {
@@ -734,7 +734,7 @@ export function renderAdmin(root, session) {
       state.actor = sessionData?.actor || state.actor;
       state.events = eventsData.events || [];
       let previous = '';
-      try { previous = localStorage.getItem('eventflow-event'); } catch {}
+      try { previous = localStorage.getItem('eventflow-event'); } catch { }
       const matching = state.events.find(event => event.slug === previous);
       selectEvent(matching?.slug || state.events[0]?.slug || '');
     } catch (error) {
@@ -873,6 +873,7 @@ export function renderAdmin(root, session) {
       dialog.querySelector('.modal-status').textContent = error.message;
     }
   }
+  //testing
 
   async function onClick(event) {
     const clicked = event.target.closest('[data-action]');
@@ -910,7 +911,7 @@ export function renderAdmin(root, session) {
       void updateVisitorStatus(state.modal.value, action === 'cancel-visitor' ? 'cancelled' : 'active');
     }
     if (action === 'add-field') {
-      state.fields.push({ key: `field_${crypto.randomUUID().slice(0,8)}`, label: 'New question', type: 'text', required: false });
+      state.fields.push({ key: `field_${crypto.randomUUID().slice(0, 8)}`, label: 'New question', type: 'text', required: false });
       render();
       root.querySelector('.builder-row:last-child [data-field=label]')?.select();
     }
@@ -941,7 +942,7 @@ export function renderAdmin(root, session) {
 
   function onInput(event) {
     const target = event.target;
-    if (target.dataset.field && !['type','required'].includes(target.dataset.field)) {
+    if (target.dataset.field && !['type', 'required'].includes(target.dataset.field)) {
       rememberField(target);
       syncPreview();
     }
@@ -1019,8 +1020,8 @@ export function renderAdmin(root, session) {
         notify(old ? 'Event updated.' : 'Event created.');
       }
       if (kind === 'fields') {
-        const fields = state.fields.map(field => ({ ...field, label: field.label.trim(), options: ['select','radio'].includes(field.type) ? field.options : undefined }));
-        if (fields.some(field => !field.label || (['select','radio'].includes(field.type) && !field.options?.length))) throw new Error('Give every field a label and add choices for selection fields.');
+        const fields = state.fields.map(field => ({ ...field, label: field.label.trim(), options: ['select', 'radio'].includes(field.type) ? field.options : undefined }));
+        if (fields.some(field => !field.label || (['select', 'radio'].includes(field.type) && !field.options?.length))) throw new Error('Give every field a label and add choices for selection fields.');
         const { event } = await api(endpoint(state.slug), { method: 'PATCH', body: { fields, privacy: raw.privacy } });
         setEvent(event);
         state.fields = structuredClone(event.fields || fields);
