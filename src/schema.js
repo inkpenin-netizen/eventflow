@@ -1,8 +1,7 @@
 export const DEFAULT_FIELDS = [
   { key: 'name', label: 'Full name', type: 'text', required: true, options: [] },
   { key: 'mobile', label: 'Mobile number', type: 'tel', required: true, options: [] },
-  { key: 'whatsapp', label: 'WhatsApp number', type: 'tel', required: true, options: [] },
-  { key: 'email', label: 'Email address', type: 'email', required: true, options: [] },
+  { key: 'email', label: 'Email address', type: 'email', required: false, options: [] },
   { key: 'organization', label: 'Organization / Company', type: 'text', required: false, options: [] },
   { key: 'category', label: 'Visitor category', type: 'select', required: false,
     options: ['Farmer', 'Business visitor', 'Student', 'Researcher', 'General visitor', 'Other'] },

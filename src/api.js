@@ -230,9 +230,15 @@ function normalizeEvent(body, previous) {
 }
 
 export function eventFromRow(row) {
+  const parsed = JSON.parse(row.settings);
+  const rawFields = Array.isArray(parsed.fields) ? parsed.fields : DEFAULT_FIELDS;
+  const fields = rawFields
+    .filter((f) => f.key !== 'whatsapp')
+    .map((f) => (f.key === 'email' ? { ...f, required: false } : f));
   return {
     ...EVENT_DEFAULTS,
-    ...JSON.parse(row.settings),
+    ...parsed,
+    fields,
     id: row.id,
     slug: row.slug,
     name: row.name,
@@ -439,7 +445,7 @@ export async function register(request, db, body, event, { row, actor, env, ctx,
     name: values.name,
     category: values.category || '',
     email,
-    whatsapp: values.whatsapp || '',
+    whatsapp: values.whatsapp || mobile,
     created_at: new Date().toISOString(),
   };
   const insert = db.prepare(`
@@ -451,7 +457,7 @@ export async function register(request, db, body, event, { row, actor, env, ctx,
         SELECT 1 FROM registrations WHERE event_id = ?
         AND ((? IS NOT NULL AND mobile = ?) OR (? IS NOT NULL AND email = ?))
       )
-  `).bind(registration.id, event.id, registration.token, registration.name, mobile, values.whatsapp || '',
+  `).bind(registration.id, event.id, registration.token, registration.name, mobile, registration.whatsapp,
     email, registration.category, mobileClaim, emailClaim, JSON.stringify(values), registration.created_at,
     registration.created_at, registration.created_at, event.id, row.revision, event.id, mobileClaim, mobileClaim,
     emailClaim, emailClaim);

@@ -52,7 +52,10 @@ export function event(id) {
     id
   )
   if (!row) return null
-  const { fields, privacy, attendanceMode, venue } = JSON.parse(row.settings)
+  const { fields: rawFields, privacy, attendanceMode, venue } = JSON.parse(row.settings)
+  const fields = (rawFields || [])
+    .filter((f) => f.key !== 'whatsapp')
+    .map((f) => (f.key === 'email' ? { ...f, required: false } : f))
   return {
     id,
     name: row.name,
